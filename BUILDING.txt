@@ -30,14 +30,20 @@ To build them:
     make
     cd ../../
 
-In order to build simple_tsdb, we also need OpenSSL libraries and headers.  On
-macOS these can be installed with brew:
+In order to build simple_tsdb, we also need OpenSSL 3 or 4 libraries and
+headers.  On macOS these can be installed with brew:
 
     brew install openssl
 
-while on Linux you can use your package manager, i.e.:
+(or "brew install openssl@3" for OpenSSL 3; if both are installed, OpenSSL 4
+is used) while on Linux you can use your package manager, i.e.:
 
     sudo apt-get install libssl-dev
+
+To build against an OpenSSL installed somewhere else, set OPENSSL_PREFIX to
+the directory holding its include/ and lib/ directories:
+
+    make -j OPENSSL_PREFIX=/opt/openssl
 
 Now you are ready to build simple_tsdb:
 
