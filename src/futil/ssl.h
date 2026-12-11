@@ -8,6 +8,7 @@
 #include <openssl/ssl.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
+#include <openssl/x509_vfy.h>
 
 namespace tcp::ssl
 {
@@ -52,7 +53,7 @@ namespace tcp::ssl
     {
         virtual const char* what() const noexcept override
         {
-            return "SSL_set1_host failed";
+            return "X509_VERIFY_PARAM_set1_host failed";
         }
     };
 
@@ -238,8 +239,18 @@ namespace tcp::ssl
                 throw set_fd_failed_exception();
             if (!SSL_set_tlsext_host_name(cSSL,server_name.c_str()))
                 throw set_host_name_failed_exception();
-            if (!SSL_set1_host(cSSL,server_name.c_str()))
+
+            // Verify the server's certificate against server_name: as an IP
+            // address if it parses as one, otherwise as a DNS name.  That's
+            // what SSL_set1_host() does, but OpenSSL 4.0 deprecates it, and
+            // its replacements, SSL_set1_ipaddr() and SSL_set1_dnsname(),
+            // are new in 4.0.  These calls work in both 3.x and 4.x.
+            X509_VERIFY_PARAM* param = SSL_get0_param(cSSL);
+            if (!X509_VERIFY_PARAM_set1_ip_asc(param,server_name.c_str()) &&
+                !X509_VERIFY_PARAM_set1_host(param,server_name.c_str(),0))
+            {
                 throw set1_host_failed_exception();
+            }
 
             int ret = SSL_connect(cSSL);
             if (ret <= 0)
