@@ -94,6 +94,7 @@ TEST_CXXFLAGS := \
 	-Werror \
 	-Wno-invalid-offsetof \
 	-Wno-multichar \
+	$(CXX_C99_DESIGNATOR_FLAG) \
 	-ggdb \
 	-ffunction-sections \
 	-fdata-sections \
@@ -111,6 +112,7 @@ ITEST_CXXFLAGS := \
 	-Werror \
 	-Wno-invalid-offsetof \
 	-Wno-multichar \
+	$(CXX_C99_DESIGNATOR_FLAG) \
 	-ggdb \
 	-ffunction-sections \
 	-fdata-sections \
