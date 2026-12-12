@@ -94,6 +94,7 @@ TEST_CXXFLAGS := \
 	-Werror \
 	-Wno-invalid-offsetof \
 	-Wno-multichar \
+	$(CXX_C99_DESIGNATOR_FLAG) \
 	-ggdb \
 	-ffunction-sections \
 	-fdata-sections \
@@ -111,6 +112,7 @@ ITEST_CXXFLAGS := \
 	-Werror \
 	-Wno-invalid-offsetof \
 	-Wno-multichar \
+	$(CXX_C99_DESIGNATOR_FLAG) \
 	-ggdb \
 	-ffunction-sections \
 	-fdata-sections \
@@ -120,20 +122,32 @@ ITEST_CXXFLAGS := \
 	-I$(THIRD_PARTY)
 ITEST_LDFLAGS :=
 
-# OS-specific include directories.
+# OS-specific include directories.  On macOS, OpenSSL comes from Homebrew:
+# openssl@4 (Homebrew's default openssl), else openssl@3, else whatever an
+# older Homebrew installed as openssl.  Elsewhere the system's OpenSSL is
+# used.  Set OPENSSL_PREFIX to build against another installation.
 UNAME_S := $(shell uname -s)
 ifeq ($(UNAME_S), Darwin)
 	HOMEBREW_PREFIX ?= $(shell brew --prefix)
-	COMMON_CXXFLAGS += -I$(HOMEBREW_PREFIX)/opt/openssl/include
-	TEST_CXXFLAGS += -I$(HOMEBREW_PREFIX)/opt/openssl/include
-	ITEST_CXXFLAGS += -I$(HOMEBREW_PREFIX)/opt/openssl/include
-	COMMON_LDFLAGS += -Wl,-dead_strip -L$(HOMEBREW_PREFIX)/opt/openssl/lib
-	TEST_LDFLAGS += -Wl,-dead_strip -L$(HOMEBREW_PREFIX)/opt/openssl/lib
-	ITEST_LDFLAGS += -Wl,-dead_strip -L$(HOMEBREW_PREFIX)/opt/openssl/lib
+	OPENSSL_PREFIX ?= $(firstword $(wildcard \
+		$(HOMEBREW_PREFIX)/opt/openssl@4 \
+		$(HOMEBREW_PREFIX)/opt/openssl@3 \
+		$(HOMEBREW_PREFIX)/opt/openssl))
+	COMMON_LDFLAGS += -Wl,-dead_strip
+	TEST_LDFLAGS += -Wl,-dead_strip
+	ITEST_LDFLAGS += -Wl,-dead_strip
 else
 	COMMON_LDFLAGS += -Wl,--gc-sections
 	TEST_LDFLAGS += -Wl,--gc-sections
 	ITEST_LDFLAGS += -Wl,--gc-sections
+endif
+ifneq ($(OPENSSL_PREFIX),)
+	COMMON_CXXFLAGS += -I$(OPENSSL_PREFIX)/include
+	TEST_CXXFLAGS += -I$(OPENSSL_PREFIX)/include
+	ITEST_CXXFLAGS += -I$(OPENSSL_PREFIX)/include
+	COMMON_LDFLAGS += -L$(OPENSSL_PREFIX)/lib
+	TEST_LDFLAGS += -L$(OPENSSL_PREFIX)/lib
+	ITEST_LDFLAGS += -L$(OPENSSL_PREFIX)/lib
 endif
 
 # Flags for archive tool

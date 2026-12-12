@@ -8,6 +8,7 @@
 #include <openssl/ssl.h>
 #include <openssl/evp.h>
 #include <openssl/err.h>
+#include <openssl/x509_vfy.h>
 
 namespace tcp::ssl
 {
@@ -52,7 +53,7 @@ namespace tcp::ssl
     {
         virtual const char* what() const noexcept override
         {
-            return "SSL_set1_host failed";
+            return "X509_VERIFY_PARAM_set1_host failed";
         }
     };
 
@@ -224,6 +225,17 @@ namespace tcp::ssl
         }
     };
 
+    // Owns an SSL until wrap() hands it to a stream, so that it's freed if
+    // anything throws first.
+    struct ssl_deleter
+    {
+        void operator()(SSL* cSSL) const
+        {
+            SSL_free(cSSL);
+        }
+    };
+    typedef std::unique_ptr<SSL,ssl_deleter> ssl_ptr;
+
     struct client_context
     {
         SSL_CTX* sslctx;
@@ -231,23 +243,37 @@ namespace tcp::ssl
         std::unique_ptr<stream> wrap(std::unique_ptr<tcp::socket> s,
                                      const std::string& server_name)
         {
-            SSL* cSSL = SSL_new(sslctx);
+            ssl_ptr cSSL(SSL_new(sslctx));
             if (!cSSL)
                 throw null_ssl_exception();
-            if (!SSL_set_fd(cSSL,s->fd))
+            if (!SSL_set_fd(cSSL.get(),s->fd))
                 throw set_fd_failed_exception();
-            if (!SSL_set_tlsext_host_name(cSSL,server_name.c_str()))
-                throw set_host_name_failed_exception();
-            if (!SSL_set1_host(cSSL,server_name.c_str()))
-                throw set1_host_failed_exception();
 
-            int ret = SSL_connect(cSSL);
+            // Verify the server's certificate against server_name: as an IP
+            // address if it parses as one, otherwise as a DNS name.  That's
+            // what SSL_set1_host() does, but OpenSSL 4.0 deprecates it, and
+            // its replacements, SSL_set1_ipaddr() and SSL_set1_dnsname(),
+            // are new in 4.0.  These calls work in both 3.x and 4.x.  Only
+            // a DNS name goes in the Server Name Indication extension:
+            // RFC 6066 doesn't allow IP addresses there.
+            X509_VERIFY_PARAM* param = SSL_get0_param(cSSL.get());
+            if (!X509_VERIFY_PARAM_set1_ip_asc(param,server_name.c_str()))
+            {
+                if (!X509_VERIFY_PARAM_set1_host(param,server_name.c_str(),0))
+                    throw set1_host_failed_exception();
+                if (!SSL_set_tlsext_host_name(cSSL.get(),server_name.c_str()))
+                    throw set_host_name_failed_exception();
+            }
+
+            int ret = SSL_connect(cSSL.get());
             if (ret <= 0)
             {
-                int err = SSL_get_error(cSSL,ret);
+                int err = SSL_get_error(cSSL.get(),ret);
                 throw ssl_error_exception(err);
             }
-            return std::make_unique<ssl::stream>(std::move(s),cSSL);
+            auto st = std::make_unique<ssl::stream>(std::move(s),cSSL.get());
+            cSSL.release();
+            return st;
         }
 
         client_context():
@@ -267,19 +293,21 @@ namespace tcp::ssl
 
         std::unique_ptr<stream> wrap(std::unique_ptr<tcp::socket> s)
         {
-            SSL* cSSL = SSL_new(sslctx);
+            ssl_ptr cSSL(SSL_new(sslctx));
             if (!cSSL)
                 throw null_ssl_exception();
-            if (!SSL_set_fd(cSSL,s->fd))
+            if (!SSL_set_fd(cSSL.get(),s->fd))
                 throw set_fd_failed_exception();
 
-            int ret = SSL_accept(cSSL);
+            int ret = SSL_accept(cSSL.get());
             if (ret <= 0)
             {
-                int err = SSL_get_error(cSSL,ret);
+                int err = SSL_get_error(cSSL.get(),ret);
                 throw ssl_error_exception(err);
             }
-            return std::make_unique<ssl::stream>(std::move(s),cSSL);
+            auto st = std::make_unique<ssl::stream>(std::move(s),cSSL.get());
+            cSSL.release();
+            return st;
         }
 
         server_context(const futil::path& cert_file,

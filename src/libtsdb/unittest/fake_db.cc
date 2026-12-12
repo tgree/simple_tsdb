@@ -29,7 +29,7 @@ gen_random_points()
     {
         arr[i].field1 = r.next();
         arr[i].field2 = (double)r.next() / r._Range;
-        arr[i].field3 = (float)r.next() / r._Range;
+        arr[i].field3 = (float)r.next() / (float)r._Range;
         arr[i].is_non_null[0] = (r.next() > (r._Range / 4));
         arr[i].is_non_null[1] = (r.next() > (r._Range / 4));
         arr[i].is_non_null[2] = (r.next() > (r._Range / 4));
