@@ -28,6 +28,8 @@ sockaddr_test.OBJ := \
 	$(MODULE_TBUILD_DIR)/sockaddr_test.o
 ssl_test.OBJ := \
 	$(MODULE_TBUILD_DIR)/ssl_test.o \
+	$(PARENT_TBUILD_DIR)/mock/mock_futil.o \
+	$(PARENT_TBUILD_DIR)/mock/mock_net.o \
 	$(PARENT_TBUILD_DIR)/mock/mock_ssl.o \
 	$(BUILD_O_DIR)/floor/kassert.o
 tcp_test.OBJ := \
