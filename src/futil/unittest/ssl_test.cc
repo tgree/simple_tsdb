@@ -129,6 +129,29 @@ class tmock_test
         tcheckpoint();
     }
 
+    TMOCK_TEST_EXPECT_FAILURE_SHOULD_PASS(test_client_wrap_ip_address)
+    {
+        expect_client_context();
+        tcp::ssl::client_context ctx;
+        tcheckpoint();
+
+        // An IP address: the certificate must match it, and it isn't sent
+        // for SNI, since RFC 6066 doesn't allow IP addresses there.
+        texpect("SSL_new",want(ctx,sslctx),returns(ssl));
+        texpect("SSL_set_fd",want(ssl,ssl),want(fd,-1),returns(1));
+        texpect("SSL_get0_param",want(ssl,ssl),returns(param));
+        texpect("X509_VERIFY_PARAM_set1_ip_asc",want(param,param),
+                want_str(ipasc,"192.0.2.1"),returns(1));
+        texpect("SSL_connect",want(ssl,ssl),returns(1));
+        auto st = ctx.wrap(make_socket(),"192.0.2.1");
+        tcheckpoint();
+        TASSERT(st->cSSL == ssl);
+
+        expect_stream_destroyed();
+        st.reset();
+        tcheckpoint();
+    }
+
     TMOCK_TEST(test_server_wrap)
     {
         expect_server_context();
