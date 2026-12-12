@@ -110,15 +110,15 @@ class tmock_test
         // A DNS name: sent for SNI, and the certificate must match it.
         texpect("SSL_new",want(ctx,sslctx),returns(ssl));
         texpect("SSL_set_fd",want(ssl,ssl),want(fd,-1),returns(1));
-        texpect("SSL_ctrl",want(ssl,ssl),
-                want(cmd,SSL_CTRL_SET_TLSEXT_HOSTNAME),
-                want(larg,TLSEXT_NAMETYPE_host_name),
-                want_str(parg,"cloud.test"),returns(1));
         texpect("SSL_get0_param",want(ssl,ssl),returns(param));
         texpect("X509_VERIFY_PARAM_set1_ip_asc",want(param,param),
                 want_str(ipasc,"cloud.test"),returns(0));
         texpect("X509_VERIFY_PARAM_set1_host",want(param,param),
                 want_str(name,"cloud.test"),want(namelen,0),returns(1));
+        texpect("SSL_ctrl",want(ssl,ssl),
+                want(cmd,SSL_CTRL_SET_TLSEXT_HOSTNAME),
+                want(larg,TLSEXT_NAMETYPE_host_name),
+                want_str(parg,"cloud.test"),returns(1));
         texpect("SSL_connect",want(ssl,ssl),returns(1));
         auto st = ctx.wrap(make_socket(),"cloud.test");
         tcheckpoint();
@@ -129,7 +129,7 @@ class tmock_test
         tcheckpoint();
     }
 
-    TMOCK_TEST_EXPECT_FAILURE_SHOULD_PASS(test_client_wrap_ip_address)
+    TMOCK_TEST(test_client_wrap_ip_address)
     {
         expect_client_context();
         tcp::ssl::client_context ctx;
@@ -179,14 +179,14 @@ class tmock_test
         // A failed handshake throws, and the SSL must be freed.
         texpect("SSL_new",want(ctx,sslctx),returns(ssl));
         texpect("SSL_set_fd",want(ssl,ssl),want(fd,-1),returns(1));
-        texpect("SSL_ctrl",want(ssl,ssl),
-                want(cmd,SSL_CTRL_SET_TLSEXT_HOSTNAME),
-                want_str(parg,"cloud.test"),returns(1));
         texpect("SSL_get0_param",want(ssl,ssl),returns(param));
         texpect("X509_VERIFY_PARAM_set1_ip_asc",want(param,param),
                 want_str(ipasc,"cloud.test"),returns(0));
         texpect("X509_VERIFY_PARAM_set1_host",want(param,param),
                 want_str(name,"cloud.test"),returns(1));
+        texpect("SSL_ctrl",want(ssl,ssl),
+                want(cmd,SSL_CTRL_SET_TLSEXT_HOSTNAME),
+                want_str(parg,"cloud.test"),returns(1));
         texpect("SSL_connect",want(ssl,ssl),returns(-1));
         texpect("SSL_get_error",want(ssl,ssl),want(ret_code,-1),
                 returns(SSL_ERROR_SSL));
