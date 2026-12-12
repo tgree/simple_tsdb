@@ -147,7 +147,7 @@ class tmock_test
         tcheckpoint();
     }
 
-    TMOCK_TEST_EXPECT_FAILURE_SHOULD_PASS(test_client_wrap_frees_ssl_on_error)
+    TMOCK_TEST(test_client_wrap_frees_ssl_on_error)
     {
         expect_client_context();
         tcp::ssl::client_context ctx;
@@ -180,7 +180,7 @@ class tmock_test
         tcheckpoint();
     }
 
-    TMOCK_TEST_EXPECT_FAILURE_SHOULD_PASS(test_server_wrap_frees_ssl_on_error)
+    TMOCK_TEST(test_server_wrap_frees_ssl_on_error)
     {
         expect_server_context();
         tcp::ssl::server_context ctx("cert.pem","key.pem");
